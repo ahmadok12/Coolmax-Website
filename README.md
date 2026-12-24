@@ -12,6 +12,10 @@ Static, SEO-ready website for wholesale evaporative air coolers. No framework an
 4. Rebuild: `pip install pillow` once, then `python3 tools/build.py`.
 5. Product photos were cropped from the catalogue PDF with `tools/crop_aolan.py`.
 
+## Visitor and inquiry tracking (Google Sheets)
+`google-apps-script/Code.gs` logs page views (city, country) and inquiry forms to a Google Sheet and emails each new inquiry.
+Setup steps: `google-apps-script/README.md`. Turned on by `SITE["sheets_url"]` in `tools/data_site.py`.
+
 ## 3D cooler viewer
 `site/3d/` is a hand-made interactive 3D page for the Coolmax CM-18 top-discharge cooler (three.js + `coolmax_cm18.glb`).
 The build script does not touch it. The CM-18 and CM-30 axial product pages and the home page best-seller card (CM-18 Axial) link to it ("Explore in 3D"). The model has an axial fan, so the centrifugal pages do not.

@@ -8,6 +8,56 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
 
+  // Google Sheets tracker (google-apps-script/Code.gs). Off when data-sheet is empty.
+  // City/country come from ipwho.is, looked up once per browser session; no IP address is stored.
+  // Visit any page with ?notrack=1 once to stop counting your own visits on that browser (?notrack=0 undoes it).
+  var SHEET = body.getAttribute('data-sheet');
+  var sess = {
+    get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  };
+  var nt = new URLSearchParams(location.search).get('notrack');
+  if (nt === '1') store.set('cm_notrack', '1');
+  if (nt === '0') { try { localStorage.removeItem('cm_notrack'); } catch (e) {} }
+  var vid = store.get('cm_vid'), returning = !!vid;
+  if (!vid) { vid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); store.set('cm_vid', vid); }
+  var geo = null;
+  function getGeo() {
+    if (geo) return geo;
+    var cached = sess.get('cm_geo');
+    if (cached) { try { return (geo = Promise.resolve(JSON.parse(cached))); } catch (e) {} }
+    geo = fetch('https://ipwho.is/?fields=success,city,region,country')
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var g = j && j.success ? { city: j.city || '', region: j.region || '', country: j.country || '' } : {};
+        sess.set('cm_geo', JSON.stringify(g));
+        return g;
+      })
+      .catch(function () {
+        var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+        return { city: '', region: tz ? 'Time zone ' + tz : '', country: '' };
+      });
+    return geo;
+  }
+  function sendSheet(payload) {
+    payload.vid = vid;
+    payload.page = location.pathname + location.search;
+    // text/plain + no-cors: a "simple" request, so the browser sends it straight to Apps Script without a CORS check.
+    return fetch(SHEET, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify(payload) });
+  }
+  var bot = /bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(navigator.userAgent) || navigator.webdriver;
+  if (SHEET && !bot && store.get('cm_notrack') !== '1') {
+    getGeo().then(function (g) {
+      var ref = document.referrer && document.referrer.indexOf(location.origin) !== 0 ? document.referrer : '';
+      sendSheet({
+        type: 'visit', visitor: g, title: document.title, referrer: ref, returning: returning,
+        lang: lang + ' (' + (navigator.language || '') + ')',
+        device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Phone / tablet' : 'Computer',
+        screen: screen.width + 'x' + screen.height
+      }).catch(function () {});
+    });
+  }
+
   // Remember an explicit language choice so auto-detection never overrides it.
   document.querySelectorAll('[data-setlang]').forEach(function (a) {
     a.addEventListener('click', function () { store.set('cm_lang', a.getAttribute('data-setlang')); });
@@ -91,28 +141,52 @@
   } catch (e) {}
 
   var status = form.querySelector('.form-status');
+  var lastVia = 'form';
+  form.querySelectorAll('button[name=via]').forEach(function (b) {
+    b.addEventListener('click', function () { lastVia = b.value; });
+  });
+  function waText(data) {
+    var labels = {};
+    form.querySelectorAll('label').forEach(function (l) {
+      var el = l.querySelector('input,select,textarea');
+      if (el && el.name !== 'website') labels[el.name] = l.firstChild.textContent.replace('*', '').trim();
+    });
+    var lines = [];
+    data.forEach(function (v, k) { if (v && labels[k]) lines.push(labels[k] + ': ' + v); });
+    return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(lines.join('\n'));
+  }
+  function show(ok) {
+    status.className = 'form-status ' + (ok ? 'ok' : 'err');
+    status.textContent = status.getAttribute(ok ? 'data-ok' : 'data-err');
+  }
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     var bad = Array.prototype.filter.call(form.querySelectorAll('[required]'), function (el) { return !el.value.trim(); });
     if (bad.length) { bad[0].focus(); bad[0].reportValidity && bad[0].reportValidity(); return; }
+    var via = (ev.submitter && ev.submitter.value) || lastVia;
     var endpoint = body.getAttribute('data-form');
     var data = new FormData(form);
     if (endpoint) {
       fetch(endpoint, { method: 'POST', body: data, headers: { Accept: 'application/json' } })
-        .then(function (r) { if (!r.ok) throw 0; status.className = 'form-status ok'; status.textContent = status.getAttribute('data-ok'); form.reset(); })
-        .catch(function () { status.className = 'form-status err'; status.textContent = status.getAttribute('data-err'); });
+        .then(function (r) { if (!r.ok) throw 0; show(true); form.reset(); })
+        .catch(function () { show(false); });
       return;
     }
-    var labels = {};
-    form.querySelectorAll('label').forEach(function (l) {
-      var el = l.querySelector('input,select,textarea');
-      if (el) labels[el.name] = l.firstChild.textContent.replace('*', '').trim();
-    });
-    var lines = [];
-    data.forEach(function (v, k) { if (v && labels[k]) lines.push(labels[k] + ': ' + v); });
-    window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
-    status.className = 'form-status ok';
-    status.textContent = status.getAttribute('data-ok');
+    var wa = waText(data);
+    if (SHEET) {
+      var fields = {};
+      data.forEach(function (v, k) { if (k !== 'via') fields[k] = v; });
+      // WhatsApp must open inside the click, or phones block the new tab.
+      if (via === 'whatsapp') window.open(wa, '_blank', 'noopener');
+      var btns = form.querySelectorAll('button[type=submit]');
+      btns.forEach(function (b) { b.disabled = true; });
+      getGeo().then(function (g) { return sendSheet({ type: 'inquiry', via: via, visitor: g, fields: fields }); })
+        .then(function () { show(true); form.reset(); }, function () { show(via === 'whatsapp'); })
+        .then(function () { btns.forEach(function (b) { b.disabled = false; }); });
+      return;
+    }
+    window.open(wa, '_blank', 'noopener');
+    show(true);
   });
 })();
 

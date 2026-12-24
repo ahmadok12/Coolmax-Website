@@ -554,6 +554,8 @@ input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: v
 /* form */
 .inq .grid2 { gap: 1rem; }
 .inq button { margin-top: 1.25rem; }
+.inq-btns { display: flex; flex-wrap: wrap; gap: .75rem; }
+.inq .hp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; pointer-events: none; }
 .form-status { margin: .75rem 0 0; font-weight: 600; }
 .form-status.ok { color: var(--ok); }
 .form-status.err { color: var(--err); }
@@ -872,6 +874,8 @@ html { -webkit-tap-highlight-color: transparent; }
   /* 16px text in form fields so phones do not zoom in on tap */
   input, select, textarea { font-size: 16px; }
   .inq button[type="submit"], .inq .btn { width: 100%; }
+  .inq-btns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .inq-btns .btn + .btn { margin-top: .75rem; }
   /* two buttons that do not fit side by side are stacked full width */
   .cta-btns { display: grid; grid-template-columns: minmax(0, 1fr); }
   .cta-btns .btn, .contact-card .btn { width: 100%; }

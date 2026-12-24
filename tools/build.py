@@ -413,7 +413,7 @@ def page(cur, lang, title, desc, body, schema=(), noindex=False, og_image="asset
 <link rel="stylesheet" href="{href(cur, 'assets/css/site.css')}">
 {schema_html}
 </head>
-<body data-lang="{lang}" data-wa="{SITE['whatsapp']}" data-form="{esc(SITE['form_endpoint'])}">
+<body data-lang="{lang}" data-wa="{SITE['whatsapp']}" data-form="{esc(SITE['form_endpoint'])}" data-sheet="{esc(SITE.get('sheets_url', ''))}">
 {header(cur, lang)}
 <main id="main">
 {body}
@@ -492,7 +492,12 @@ def inquiry_form(cur, lang, model="", brand=""):
         f'<option{" selected" if b["slug"] == brand else ""}>{b["name"]}</option>'
         for b in BRANDS
     )
-    submit = t("f_submit", lang) if SITE["form_endpoint"] else t("f_submit_wa", lang)
+    sheet = SITE.get("sheets_url", "")
+    submit = t("f_submit", lang) if (SITE["form_endpoint"] or sheet) else t("f_submit_wa", lang)
+    wa_icon = "" if (SITE["form_endpoint"] or sheet) else ICON["wa"]
+    # With the Google Sheets tracker on, buyers pick: save the inquiry (email alert) or also open WhatsApp.
+    wa_btn = (f'<button class="btn btn-wa btn-lg" type="submit" name="via" value="whatsapp">{ICON["wa"]}{t("f_submit_wa", lang)}</button>'
+              if sheet and not SITE["form_endpoint"] else "")
     return f"""<form class="inq card" method="post" action="{esc(SITE['form_endpoint'] or '#')}" novalidate>
   <div class="grid2">
     <label>{t('f_name', lang)} *<input name="name" required autocomplete="name"></label>
@@ -510,7 +515,8 @@ def inquiry_form(cur, lang, model="", brand=""):
     <label>{t('f_type', lang)}<select name="buyer_type">{types}</select></label>
   </div></details>
   <input type="hidden" name="language" value="{lang}">
-  <button class="btn btn-primary btn-lg" type="submit">{ICON['wa'] if not SITE['form_endpoint'] else ''}{submit}</button>
+  <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+  <div class="inq-btns"><button class="btn btn-primary btn-lg" type="submit" name="via" value="form">{wa_icon}{submit}</button>{wa_btn}</div>
   <p class="form-status" role="status" data-ok="{esc(t('f_ok', lang))}" data-err="{esc(t('f_err', lang))}"></p>
 </form>"""
 
