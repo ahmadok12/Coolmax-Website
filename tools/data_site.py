@@ -23,7 +23,7 @@ SITE = {
     # Google Sheets tracker (google-apps-script/Code.gs): the web app URL ending in /exec.
     # When set, every page view is logged (city, country) and the inquiry form is saved to the sheet
     # with an email alert; buyers can still choose "Send via WhatsApp". Empty = tracking off.
-    "sheets_url": "",
+    "sheets_url": "https://script.google.com/macros/s/AKfycbzouuhXrX5btmCWOc9AOhlbWYocdsTWCuPRtCKopY6NUtbvGUh-BBH8rjul1NIVWhDGFg/exec",
 }
 
 # Brands without a catalogue yet (pages are noindex). Empty now that all three brands have full data.
