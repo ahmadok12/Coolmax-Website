@@ -13,7 +13,7 @@
 
 // Who gets the "new inquiry" email. Several addresses: separate with commas.
 // Leave empty to send to the Google account that owns this script.
-var ALERT_EMAIL = '';
+var ALERT_EMAIL = 'coolmaxaircooler@gmail.com';
 
 var TIME_ZONE = 'Asia/Karachi';   // times in the sheet are Pakistan time
 var SITE_NAME = 'Coolmax Wholesale';

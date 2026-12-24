@@ -9,7 +9,7 @@ Buyers still have the "Send via WhatsApp" button. It saves the inquiry to the sh
 ## Set it up (about 5 minutes)
 1. Open https://sheets.new and name the sheet, for example "Coolmax website".
 2. Menu **Extensions → Apps Script**. Delete what is in `Code.gs`, paste this folder's `Code.gs`, and click Save.
-3. At the top of the file, put the alert address in `ALERT_EMAIL` (leave it `''` to use your Google account's Gmail).
+3. Alerts go to `ALERT_EMAIL` at the top of the file (set to coolmaxaircooler@gmail.com; add more addresses with commas).
 4. Pick **setup** in the function menu and click **Run**. Allow the permissions it asks for
    (if Google says "app isn't verified": Advanced → Go to project). The two tabs appear in the sheet.
 5. Optional check: pick **testInquiry**, Run. A test row appears in Inquiries and you get the email.
