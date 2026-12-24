@@ -5,13 +5,12 @@ Edit SITE first: business name, domain, phone/WhatsApp and email appear on every
 
 SITE = {
     "name": {"en": "Coolmax Wholesale", "ar": "كولماكس للجملة"},
-    "url": "https://ahmadok12.github.io/Coolmax-Website",  # site address, no trailing slash (canonical, hreflang, sitemap). Change when you get your own domain.
+    "url": "https://www.coolmaxaircooler.shop",  # live site address on Vercel, no trailing slash (canonical, hreflang, sitemap, schema). The bare domain 308-redirects here.
     "whatsapp": "923039447337",  # international format, digits only
     "phone_display": "+92 303 9447337",
     "phone_tel": "+923039447337",  # used for tel: links and structured data
-    "email": "wholesale@coolmaxaircooler.com",
-    # Shown as text only. When the domain is live, also change "url" above (canonical, sitemap) and add a CNAME.
-    "domain": "coolmaxaircooler.com",
+    "email": "coolmaxaircooler@gmail.com",
+    "domain": "coolmaxaircooler.shop",  # shown on the contact card and footer
     "address": {"en": "Shop # 46-47, Power House Road, Ghalla Mandi, Okara, Pakistan",
                 "ar": "محل رقم 46-47، طريق باور هاوس، غلة مندي، أوكارا، باكستان"},
     "address_ld": {"streetAddress": "Shop # 46-47, Power House Road, Ghalla Mandi", "addressLocality": "Okara",
@@ -157,6 +156,24 @@ T = {
     "nav_brands": {"en": "Brands", "ar": "العلامات التجارية"},
     "nav_calc": {"en": "Sizing calculator", "ar": "حاسبة عدد المكيفات"},
     "nav_contact": {"en": "Wholesale inquiry", "ar": "طلب عرض سعر"},
+    "nav_guide": {"en": "Buyer's guide", "ar": "دليل الشراء"},
+    "nav_about": {"en": "About us", "ar": "من نحن"},
+    # product page FAQ (built from each product's specs; also emitted as FAQPage schema)
+    "pfaq_title": {"en": "{name}: questions buyers ask", "ar": "{name}: أسئلة المشترين"},
+    "pfaq_airflow_q": {"en": "What is the airflow of the {name}?", "ar": "ما هو تدفق الهواء في {name}؟"},
+    "pfaq_airflow_a": {"en": "The {name} delivers {af} m³/h of airflow{models}.", "ar": "يوفر {name} تدفق هواء {af} م³/ساعة{models}."},
+    "pfaq_models": {"en": " across models {m}", "ar": " في الموديلات {m}"},
+    "pfaq_cap_q": {"en": "What is the cooling capacity of the {name}?", "ar": "ما هي قدرة التبريد في {name}؟"},
+    "pfaq_cap_a": {"en": "The {name} gives {cap} kW of cooling with a COP of {cop}.", "ar": "يعطي {name} قدرة تبريد {cap} كيلوواط بمعامل أداء COP {cop}."},
+    "pfaq_area_q": {"en": "How much area does one {name} cool?", "ar": "ما المساحة التي يبردها {name} واحد؟"},
+    "pfaq_area_a": {"en": "One {name} cools about {area}. For a larger space, use our sizing calculator or send us the floor area and ceiling height.", "ar": "يبرد {name} واحد نحو {area}. للمساحات الأكبر استخدم حاسبة عدد المكيفات أو أرسل لنا المساحة وارتفاع السقف."},
+    "pfaq_volt_q": {"en": "Which power supply does the {name} need?", "ar": "ما هو مصدر الكهرباء الذي يحتاجه {name}؟"},
+    "pfaq_volt_a": {"en": "The {name} runs on {v}. Other voltages can be made to order for your country.", "ar": "يعمل {name} على {v}. ويمكن تصنيع جهد آخر حسب بلدك."},
+    "pfaq_load_q": {"en": "How many {name} units fit in a 40HQ container?", "ar": "كم وحدة {name} في حاوية 40HQ؟"},
+    "pfaq_load_a": {"en": "About {q} units of the {name} fit in one 40HQ container, depending on the model. Mixed containers with other models are possible.", "ar": "تتسع حاوية 40HQ واحدة لنحو {q} وحدة من {name} حسب الموديل. ويمكن تحميل حاوية مختلطة مع موديلات أخرى."},
+    "pfaq_buy_q": {"en": "Can I buy the {name} wholesale and ship it to my country?", "ar": "هل يمكن شراء {name} بالجملة وشحنه إلى بلدي؟"},
+    "pfaq_buy_a": {"en": "Yes. Coolmax Wholesale supplies the {name} in full or mixed containers to Pakistan, the Gulf and buyers worldwide. Send your quantity and destination port on WhatsApp ({phone}) and we reply with a price within one business day.",
+                   "ar": "نعم. توفر كولماكس للجملة {name} في حاويات كاملة أو مختلطة إلى الخليج وباكستان والمشترين في جميع أنحاء العالم. أرسل الكمية وميناء الوصول عبر واتساب ({phone}) ونرد بالسعر خلال يوم عمل واحد."},
     "lang_switch": {"en": "العربية", "ar": "English"},
     "lang_switch_label": {"en": "View this page in Arabic", "ar": "View this page in English"},
     "cta_quote": {"en": "Get wholesale price", "ar": "اطلب سعر الجملة"},
@@ -246,6 +263,7 @@ T = {
     "faq": {
         "en": [
             ("Do you supply Saudi Arabia, the UAE and the Gulf?", "Yes. Send your city or port and quantity, and we quote with shipping."),
+            ("Do you export outside the Gulf?", "Yes. We ship worldwide, including Africa, Asia and beyond. Send your destination port and quantity."),
             ("What is the minimum order?", "It depends on the model and stock. Send your need and we confirm the MOQ."),
             ("Can I change the specifications?", "Yes. Your order is made at the factory in China, so voltage, airflow, size and colour can be set to your order."),
             ("How many coolers fit in a 40HQ container?", "Each product page shows it. Example: Wind Supremo, 40 assembled or 70 SKD."),
@@ -255,6 +273,7 @@ T = {
         ],
         "ar": [
             ("هل توردون إلى السعودية والإمارات والخليج؟", "نعم. أرسل المدينة أو الميناء والكمية، ونرسل السعر مع الشحن."),
+            ("هل تصدرون خارج الخليج؟", "نعم. نشحن إلى جميع أنحاء العالم، ومنها أفريقيا وآسيا وغيرها. أرسل ميناء الوصول والكمية."),
             ("ما هو الحد الأدنى للطلب؟", "يعتمد على الموديل والمخزون. أرسل طلبك ونؤكد لك الحد الأدنى."),
             ("هل يمكن تعديل المواصفات؟", "نعم. يُصنع طلبك في المصنع في الصين، لذلك يمكن تحديد الجهد وقوة الهواء والحجم واللون حسب طلبك."),
             ("كم مكيفاً في حاوية 40HQ؟", "مذكور في كل صفحة منتج. مثال: ويند سوبريمو، 40 مجمّعة أو 70 SKD."),
@@ -375,7 +394,7 @@ T = {
     "demo_note": {"en": "Demo brand name: replace with the real brand when the catalogue arrives.", "ar": "اسم تجريبي: سيُستبدل بالاسم الحقيقي عند وصول الكتالوج."},
     "nf_title": {"en": "Page not found", "ar": "الصفحة غير موجودة"},
     "nf_lead": {"en": "The page you are looking for has moved. Try our coolers instead.", "ar": "الصفحة التي تبحث عنها غير متوفرة. تصفح مكيفاتنا بدلاً من ذلك."},
-    "footer_about": {"en": 'Wholesale Coolmax, Aolan and PureBreeze evaporative air coolers for Pakistan and the Middle East.', "ar": 'مكيفات كولماكس وأولان وبيور بريز الصحراوية بالجملة لباكستان والشرق الأوسط.'},
+    "footer_about": {"en": 'Wholesale Coolmax, Aolan and PureBreeze evaporative air coolers for Pakistan, the Middle East and worldwide export.', "ar": 'مكيفات كولماكس وأولان وبيور بريز الصحراوية بالجملة لباكستان والشرق الأوسط والتصدير لجميع أنحاء العالم.'},
     "footer_rights": {"en": "All rights reserved. Brand names belong to their owners.", "ar": "جميع الحقوق محفوظة. العلامات التجارية مملوكة لأصحابها."},
     "geo_banner": {"en": "هذا الموقع متوفر باللغة العربية", "ar": "This site is available in English"},
     "geo_banner_btn": {"en": "عرض بالعربية", "ar": "View in English"},

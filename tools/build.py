@@ -15,6 +15,7 @@ from PIL import Image
 import data_aolan
 import data_coolmax
 import data_purebreeze
+from data_content import ABOUT, GUIDE, MORE_COUNTRIES
 from data_aolan import BRAND as AOLAN, SUPPLY_AIR
 from data_site import MARKETS, PLACEHOLDER_BRANDS, SITE, SPEC_LABELS, T, VALUE_AR
 
@@ -107,6 +108,47 @@ def href(cur, target):
 def abs_url(path):
     path = path[: -len("index.html")] if path.endswith("index.html") else path
     return f"{SITE['url']}/{path}"
+
+
+def fit_title(*options, limit=60):
+    """First title that fits in Google's ~60-character title width; the last option is used if none fit."""
+    for o in options:
+        if len(o) <= limit:
+            return o
+    return options[-1]
+
+
+def org_ld(lang):
+    """The business entity (same @id on every page, so search and AI engines join it into one brand entity)."""
+    return {
+        "@context": "https://schema.org",
+        "@type": "WholesaleStore",
+        "@id": f"{SITE['url']}/#business",
+        "name": L(SITE["name"], lang),
+        "alternateName": [SITE["name"]["en"], SITE["name"]["ar"], "Coolmax Air Cooler"],
+        "description": t("footer_about", lang),
+        "url": f"{SITE['url']}/",
+        "logo": f"{SITE['url']}/assets/img/brands/coolmax-logo.png",
+        "image": f"{SITE['url']}/assets/img/og.jpg",
+        "email": SITE["email"],
+        "telephone": SITE["phone_tel"],
+        "address": {"@type": "PostalAddress", **SITE["address_ld"]},
+        "hasMap": SITE["map_url"],
+        "areaServed": [{"@type": "Country", "name": L(n, "en")} for _, n in MARKETS] + [{"@type": "Place", "name": "Worldwide"}],
+        "brand": [{"@type": "Brand", "name": b["name"]} for b in BRANDS],
+        "knowsLanguage": ["en", "ar", "ur"],
+        "contactPoint": {"@type": "ContactPoint", "contactType": "sales", "telephone": SITE["phone_tel"], "email": SITE["email"],
+                         "areaServed": "Worldwide", "availableLanguage": ["English", "Arabic", "Urdu"]},
+        **({"sameAs": SITE["same_as"]} if SITE.get("same_as") else {}),
+    }
+
+
+def faq_ld(pairs):
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pairs],
+    }
 
 
 def other(lang):
@@ -301,6 +343,8 @@ def header(cur, lang):
     home = href(cur, f"{lang}/index.html")
     calc = href(cur, f"{lang}/cooler-sizing-calculator.html")
     contact = href(cur, f"{lang}/wholesale-inquiry.html")
+    guide = href(cur, f"{lang}/evaporative-air-cooler-guide.html")
+    about = href(cur, f"{lang}/about.html")
     alt = href(cur, swap_lang(cur, lang))
     o = other(lang)
     mm = mega_menu(cur, lang)
@@ -321,7 +365,7 @@ def header(cur, lang):
     <details class="mnav"><summary aria-label="{t('menu', lang)}"><span></span><span></span><span></span></summary>
       <div class="mnav-panel">
         <p class="mnav-h">{t('nav_brands', lang)}</p>{mm}
-        <div class="mnav-links"><a href="{home}">{t('nav_home', lang)}</a><a href="{calc}">{t('nav_calc', lang)}</a><a href="{contact}">{t('nav_contact', lang)}</a></div>
+        <div class="mnav-links"><a href="{home}">{t('nav_home', lang)}</a><a href="{calc}">{t('nav_calc', lang)}</a><a href="{guide}">{t('nav_guide', lang)}</a><a href="{about}">{t('nav_about', lang)}</a><a href="{contact}">{t('nav_contact', lang)}</a></div>
       </div>
     </details>
   </div>
@@ -348,7 +392,9 @@ def footer(cur, lang):
       <li><a href="mailto:{SITE['email']}" dir="ltr">{esc(SITE['email'])}</a></li>
       <li><span dir="ltr">{esc(SITE['domain'])}</span></li>
       <li><a href="{esc(SITE['map_url'])}" rel="noopener" target="_blank"><address class="f-addr">{esc(L(SITE['address'], lang))}</address></a></li>
-      <li><a href="{href(cur, f'{lang}/cooler-sizing-calculator.html')}">{t('nav_calc', lang)}</a></li></ul></div>
+      <li><a href="{href(cur, f'{lang}/cooler-sizing-calculator.html')}">{t('nav_calc', lang)}</a></li>
+      <li><a href="{href(cur, f'{lang}/evaporative-air-cooler-guide.html')}">{t('nav_guide', lang)}</a></li>
+      <li><a href="{href(cur, f'{lang}/about.html')}">{t('nav_about', lang)}</a></li></ul></div>
   </div>
   <div class="wrap footer-bottom">© 2026 {esc(L(SITE['name'], lang))}. {t('footer_rights', lang)}</div>
 </footer>
@@ -374,7 +420,7 @@ def page(cur, lang, title, desc, body, schema=(), noindex=False, og_image="asset
         )
     if not noindex:
         SITEMAP.append((en_path, ar_path)) if lang == "en" else None
-    robots = '<meta name="robots" content="noindex, follow">' if noindex else ""
+    robots = '<meta name="robots" content="noindex, follow">' if noindex else '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">'
     redirect = ""
     if lang == "en":
         # Middle East visitors (Arabic browser or Gulf/Arab time zone) with no saved choice go to the Arabic page.
@@ -384,8 +430,11 @@ def page(cur, lang, title, desc, body, schema=(), noindex=False, og_image="asset
             "try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}"
             f"if(/^ar/i.test(n)||z.indexOf(tz)>-1)location.replace({json.dumps(href(cur, alt_path))}+location.hash)}})()</script>"
         )
+    if not noindex and not any(s_.get("@id") == f"{SITE['url']}/#business" for s_ in schema):
+        schema = [org_ld(lang), *schema]
     schema_html = "".join(ld(s) for s in schema)
     locale = "en_US" if lang == "en" else "ar_AE"
+    locale_alt = "ar_AE" if lang == "en" else "en_US"
     return f"""<!doctype html>
 <html lang="{lang}" dir="{'rtl' if lang == 'ar' else 'ltr'}">
 <head>
@@ -404,7 +453,11 @@ def page(cur, lang, title, desc, body, schema=(), noindex=False, og_image="asset
 <meta property="og:url" content="{abs_url(cur)}">
 <meta property="og:image" content="{SITE['url']}/{og_image}">
 <meta property="og:locale" content="{locale}">
+{f'<meta property="og:locale:alternate" content="{locale_alt}">' if has_alt else ''}
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{esc(title)}">
+<meta name="twitter:description" content="{esc(desc)}">
+<meta name="twitter:image" content="{SITE['url']}/{og_image}">
 <meta name="theme-color" content="#0c1320">
 <link rel="icon" href="{href(cur, 'assets/favicon.png')}" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -485,7 +538,7 @@ def calculator(cur, lang):
 
 
 def inquiry_form(cur, lang, model="", brand=""):
-    countries = "".join(f'<option value="{esc(L(n, "en"))}">{esc(L(n, lang))}</option>' for _, n in MARKETS)
+    countries = "".join(f'<option value="{esc(L(n, "en"))}">{esc(L(n, lang))}</option>' for n in [n for _, n in MARKETS] + MORE_COUNTRIES)
     countries += f'<option value="Other">{t("f_other", lang)}</option>'
     types = "".join(f'<option>{esc(x)}</option>' for x in T["f_types"][lang])
     brands = f'<option value="">{t("f_any", lang)}</option>' + "".join(
@@ -701,38 +754,22 @@ def build_home(lang):
 <section class="sec sec-grey"><div class="wrap faq-one">
   {sec_head(t('eb_faq', lang), hx('faq_title', lang))}
   <div class="faq">{faq}</div>
+  <p class="mt"><a class="btn btn-light" href="{href(cur, f'{lang}/evaporative-air-cooler-guide.html')}">{t('nav_guide', lang)}</a></p>
 </div></section>
 
 {cta_band(cur, lang, hx('cta_title', lang), t('cta_lead', lang))}
 """
-    org = {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": L(SITE["name"], lang),
-        "url": abs_url(cur),
-        "logo": f"{SITE['url']}/assets/img/brands/coolmax-logo.png",
-        "email": SITE["email"],
-        "telephone": SITE["phone_tel"],
-        "address": {"@type": "PostalAddress", **SITE["address_ld"]},
-        "areaServed": [L(n, "en") for _, n in MARKETS],
-        "contactPoint": {"@type": "ContactPoint", "contactType": "sales", "telephone": SITE["phone_tel"], "email": SITE["email"],
-                         "availableLanguage": ["English", "Arabic", "Urdu"]},
-    }
-    website = {"@context": "https://schema.org", "@type": "WebSite", "name": L(SITE["name"], lang), "url": abs_url(cur), "inLanguage": lang}
-    faq_ld = {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in T["faq"][lang]],
-    }
+    website = {"@context": "https://schema.org", "@type": "WebSite", "@id": f"{SITE['url']}/#website", "name": L(SITE["name"], lang),
+               "url": abs_url(cur), "inLanguage": lang, "publisher": {"@id": f"{SITE['url']}/#business"}}
     title = {
-        "en": "Evaporative Air Coolers Wholesale | Pakistan, Saudi, UAE | " + SITE["name"]["en"],
-        "ar": "مكيفات صحراوية بالجملة | السعودية والإمارات والخليج | " + SITE["name"]["ar"],
+        "en": "Evaporative Air Coolers Wholesale & Export | Coolmax",
+        "ar": "مكيفات صحراوية بالجملة للخليج والعالم | كولماكس",
     }[lang]
     desc = {
-        "en": "Wholesale industrial, portable and solar evaporative air coolers from Coolmax, Aolan and PureBreeze. Full specs, 40HQ loading and fast WhatsApp quotes for Pakistan and the Middle East.",
-        "ar": "مكيفات صحراوية صناعية ومتنقلة وشمسية بالجملة من كولماكس وأولان وبيور بريز. مواصفات كاملة وكميات التحميل وعروض أسعار سريعة عبر واتساب للسعودية والإمارات والخليج وباكستان.",
+        "en": "Wholesale industrial, portable and solar evaporative air coolers from Coolmax, Aolan and PureBreeze. Full specs, 40HQ loading and fast WhatsApp quotes for Pakistan, the Gulf and worldwide.",
+        "ar": "مكيفات صحراوية صناعية ومتنقلة وشمسية بالجملة من كولماكس وأولان وبيور بريز. مواصفات كاملة وكميات التحميل وعروض أسعار سريعة عبر واتساب للخليج وباكستان وجميع أنحاء العالم.",
     }[lang]
-    write(cur, page(cur, lang, title, desc, body, schema=[org, website, faq_ld]))
+    write(cur, page(cur, lang, title, desc, body, schema=[org_ld(lang), website, faq_ld(T["faq"][lang])]))
 
 
 def build_aolan_brand(lang):
@@ -773,11 +810,11 @@ def build_aolan_brand(lang):
         ],
     }
     title = {
-        "en": "Aolan Evaporative Air Coolers: Industrial, Portable & Solar | Wholesale",
+        "en": "Aolan Air Coolers: Industrial, Portable & Solar | Wholesale",
         "ar": "مكيفات أولان الصحراوية: صناعية ومتنقلة وشمسية | بالجملة",
     }[lang]
     desc = {
-        "en": f"All {len(PRODUCTS)} Aolan cooler families with full specifications: Wind Supremo, Wind Marshal, DC brushless, solar DC and home coolers. Wholesale to Pakistan and the Gulf.",
+        "en": f"All {len(PRODUCTS)} Aolan cooler families with full specifications: Wind Supremo, Wind Marshal, DC brushless, solar DC and home coolers. Wholesale to the Gulf, Pakistan and worldwide.",
         "ar": f"جميع فئات مكيفات أولان ({len(PRODUCTS)}) بالمواصفات الكاملة: Wind Supremo وWind Marshal ومحرك DC والمكيفات الشمسية والمنزلية. بالجملة إلى الخليج وباكستان.",
     }[lang]
     write(cur, page(cur, lang, title, desc, body, schema=[crumb_ld, item_list]))
@@ -821,10 +858,11 @@ def build_brand(lang, b):
             for i, p in enumerate(prods, 1)
         ],
     }
-    title = f"{L(b['title'], lang)} | {'Wholesale' if lang == 'en' else 'بالجملة'} · {L(SITE['name'], lang)}"
+    title = fit_title(f"{L(b['title'], lang)} | {'Wholesale & Export' if lang == 'en' else 'بالجملة والتصدير'}",
+                      f"{L(b['title'], lang)} | {'Wholesale' if lang == 'en' else 'بالجملة'}")
     desc = L(b["tagline"], lang) + (". " if lang == "en" else "، ") + (
-        f"{len(prods)} series with full specifications, wholesale to Pakistan and the Gulf." if lang == "en"
-        else f"{len(prods)} سلسلة بالمواصفات الكاملة، بالجملة إلى الخليج وباكستان.")
+        f"{len(prods)} series with full specifications, wholesale to Pakistan, the Gulf and worldwide." if lang == "en"
+        else f"{len(prods)} سلسلة بالمواصفات الكاملة، بالجملة إلى الخليج وباكستان والعالم.")
     write(cur, page(cur, lang, title, desc, body, schema=[crumb_ld, item_list], og_image=og_rel(b["hero_image"])))
 
 
@@ -951,6 +989,33 @@ VIEWER_3D = {
 }
 
 
+def product_faq(lang, p, af, cap, kv, q, models_list):
+    """Question-and-answer block built from the product's own specs (visible on the page and as FAQPage schema)."""
+    name = f"{p['brand']['name']} {p['name']}"
+    pairs = []
+    if af:
+        models = t("pfaq_models", lang, m=models_list) if "," in models_list and len(models_list) < 80 else ""
+        pairs.append((t("pfaq_airflow_q", lang, name=name), t("pfaq_airflow_a", lang, name=name, af=af, models=models)))
+    if cap:
+        pairs.append((t("pfaq_cap_q", lang, name=name), t("pfaq_cap_a", lang, name=name, cap=f"{cap[0]}–{cap[-1]}", cop=spec(p, "cop")[0])))
+    if p.get("area"):
+        pairs.append((t("pfaq_area_q", lang, name=name), t("pfaq_area_a", lang, name=name, area=p["area"])))
+    volt = spec(p, "voltage")
+    if volt:
+        v = (" or " if lang == "en" else " أو ").join(dict.fromkeys(tr_value(x, lang) for x in volt))
+        pairs.append((t("pfaq_volt_q", lang, name=name), t("pfaq_volt_a", lang, name=name, v=v)))
+    if q:
+        qv = q[0] if len(set(q)) == 1 else f"{min(q, key=first_num)}–{max(q, key=first_num)}"
+        pairs.append((t("pfaq_load_q", lang, name=name), t("pfaq_load_a", lang, name=name, q=qv)))
+    pairs.append((t("pfaq_buy_q", lang, name=name), t("pfaq_buy_a", lang, name=name, phone=SITE["phone_display"])))
+    items = "".join(f"<details><summary>{esc(a)}</summary><p>{esc(b)}</p></details>" for a, b in pairs)
+    html_ = f"""<section class="sec sec-grey"><div class="wrap faq-one">
+  <h2 class="h2">{esc(t('pfaq_title', lang, name=name))}</h2>
+  <div class="faq">{items}</div>
+</div></section>"""
+    return html_, pairs
+
+
 def build_product(lang, p):
     cur = product_path(lang, p)
     b = p["brand"]
@@ -1039,6 +1104,7 @@ def build_product(lang, p):
     viewer = VIEWER_3D.get((b["slug"], p["slug"]))
     if viewer:
         viewer_btn = f'\n    <a class="btn btn-ghost btn-lg btn-3d" href="{href(cur, viewer)}">{t("cta_3d", lang)}</a>'
+    pfaq_html, pfaq_pairs = product_faq(lang, p, af, cap, kv, q, models_list)
     body = f"""
 <section class="page-hero slim"><div class="wrap">{crumbs}</div></section>
 <section class="sec pt0"><div class="wrap product">
@@ -1063,6 +1129,7 @@ def build_product(lang, p):
   <p class="small muted">{t('spec_source', lang, brand=b['catalogue']) if not p.get('source') else esc(L(p['source'], lang)) + '. ' + t('spec_source', lang, brand=b['catalogue']).split('. ', 1)[1]}</p>
 </div></section>
 {extra}
+{pfaq_html}
 {f'<section class="sec sec-tint"><div class="wrap"><h2 class="h2">{t("related", lang)}</h2><div class="grid4 pgrid prow">{rel_html}</div></div></section>' if rel_html else ''}
 {cta_band(cur, lang, t('product_cta_title', lang, name=p['name']), t('product_cta_lead', lang), model=p['name'], brand=b['slug'])}
 """
@@ -1074,6 +1141,7 @@ def build_product(lang, p):
     product_ld = {
         "@context": "https://schema.org",
         "@type": "Product",
+        "@id": abs_url(cur) + "#product",
         "name": f"{bn} {p['name']}",
         "description": L(p["summary"], lang),
         "image": [f"{SITE['url']}/{img_rel(g)}" for g in gallery],
@@ -1084,10 +1152,22 @@ def build_product(lang, p):
         "model": models_list,
         "additionalProperty": props,
     }
-    title = f"{bn} {p['name']}: {L(p['headline'], lang)} | {'Wholesale' if lang == 'en' else 'بالجملة'}"
+    word = "Air Cooler" if lang == "en" else "مكيف صحراوي"
+    if cap:
+        word = "Mini Chiller" if lang == "en" else "ميني تشيلر"
+    wh = "Wholesale" if lang == "en" else "بالجملة"
+    full = f"{bn} {p['name']}"
+    named = full if word.lower() in full.lower() else (f"{full} {word}" if lang == "en" else f"{word} {full}")
+    title = fit_title(
+        f"{full}: {L(p['headline'], lang)} | {wh}",
+        f"{named}{', ' if lang == 'en' else '، '}{af} m³/h | {wh}" if af and not cap else f"{named} | {wh}",
+        f"{named} | {wh}",
+        f"{full} | {wh}",
+        full,
+    )
     desc = L(p["summary"], lang)
     desc = desc if len(desc) < 158 else desc[:155].rsplit(" ", 1)[0] + "…"
-    write(cur, page(cur, lang, title, desc, body, schema=[product_ld, crumb_ld], og_image=og_rel(p["image"])))
+    write(cur, page(cur, lang, title, desc, body, schema=[product_ld, crumb_ld, *([faq_ld(pfaq_pairs)] if pfaq_pairs else [])], og_image=og_rel(p["image"])))
 
 
 def build_placeholder_brand(lang, b):
@@ -1128,7 +1208,7 @@ def build_calc_page(lang):
 {cta_band(cur, lang, hx('cta_title', lang), t('cta_lead', lang))}
 """
     title = {
-        "en": "Evaporative Air Cooler Sizing Calculator: How Many Units Do You Need?",
+        "en": "Air Cooler Sizing Calculator: How Many Units Do You Need?",
         "ar": "حاسبة المكيفات الصحراوية: كم مكيفاً تحتاج لمساحتك؟",
     }[lang]
     desc = {
@@ -1157,6 +1237,77 @@ def build_contact(lang):
         "ar": "اطلب أسعار الجملة والتوفر وكميات التحميل للمكيفات الصحراوية الصناعية والمتنقلة. رد سريع عبر واتساب.",
     }[lang]
     write(cur, page(cur, lang, title, desc, body, schema=[crumb_ld]))
+
+
+def build_about(lang):
+    cur = f"{lang}/about.html"
+    crumbs, crumb_ld = breadcrumbs(cur, lang, [(f"{lang}/index.html", t("nav_home", lang)), (None, t("nav_about", lang))])
+    facts = "".join(f'<div><b dir="ltr">{esc(f["n"])}</b><span>{esc(f[lang])}</span></div>' for f in ABOUT["facts"])
+    secs = "".join(
+        f'<h2 class="h2 mt">{esc(h)}</h2>' + "".join(f"<p>{esc(x)}</p>" for x in paras)
+        for h, paras in ABOUT["sections"][lang]
+    )
+    brands = "".join(f'<li><a href="{href(cur, brand_path(lang, b))}">{esc(b["name"])}</a></li>' for b in BRANDS)
+    body = f"""
+<section class="page-hero"><div class="wrap">{crumbs}<h1>{hx2(ABOUT['h1'][lang])}</h1><p class="lead">{esc(ABOUT['lead'][lang])}</p>
+  <div class="stats stats-inline">{facts}</div></div></section>
+<section class="sec pt0"><div class="wrap contact-grid">
+  <div class="prose">{secs}<ul class="ticks">{brands}</ul></div>
+  <aside class="card contact-card"><h2>{ABOUT['nap_title'][lang]}</h2>
+    <p><b>{esc(L(SITE['name'], lang))}</b></p>
+    {contact_list(lang)}
+    <a class="btn btn-wa btn-lg wide" href="{wa_link()}" rel="noopener">{ICON['wa']}<span dir="ltr">{esc(SITE['phone_display'])}</span></a></aside>
+</div></section>
+{cta_band(cur, lang, hx('cta_title', lang), t('cta_lead', lang))}
+"""
+    about_ld = {"@context": "https://schema.org", "@type": "AboutPage", "name": ABOUT["title"][lang], "url": abs_url(cur),
+                "inLanguage": lang, "about": {"@id": f"{SITE['url']}/#business"}, "dateModified": TODAY}
+    write(cur, page(cur, lang, ABOUT["title"][lang], ABOUT["desc"][lang], body, schema=[about_ld, crumb_ld]))
+
+
+def hx2(s):
+    """Heading from a [[...]] string in data_content.py; markers dropped, as in hx()."""
+    return esc(s.replace("[[", "").replace("]]", ""))
+
+
+def build_guide(lang):
+    cur = f"{lang}/evaporative-air-cooler-guide.html"
+    crumbs, crumb_ld = breadcrumbs(cur, lang, [(f"{lang}/index.html", t("nav_home", lang)), (None, t("nav_guide", lang))])
+    qa = GUIDE["qa"][lang]
+    toc = "".join(f'<li><a href="#{i}">{esc(q)}</a></li>' for i, q, *_ in qa)
+    calc = href(cur, f"{lang}/cooler-sizing-calculator.html")
+    secs = ""
+    for i, q, a, more, items in qa:
+        extra = "".join(f"<p>{esc(x)}</p>" for x in more)
+        if items:
+            tag = "ol" if i in ("order", "how-it-works") else "ul"
+            extra += f'<{tag} class="ticks">' + "".join(f"<li>{ICON['check']}{esc(x)}</li>" for x in items) + f"</{tag}>"
+        if i == "climate":
+            extra += supply_table(lang).replace('<details class="supply card">', '<details class="supply card" open>')
+        if i == "how-many":
+            extra += f'<p><a class="btn btn-light" href="{calc}">{t("calc_open", lang)}</a></p>'
+        secs += f'<section class="g-qa" id="{i}"><h2 class="h2 mt">{esc(q)}</h2><p class="g-answer"><b>{esc(a)}</b></p>{extra}</section>'
+    body = f"""
+<section class="page-hero"><div class="wrap">{crumbs}<h1>{hx2(GUIDE['h1'][lang])}</h1><p class="lead">{esc(GUIDE['lead'][lang])}</p>
+  <p class="small">{GUIDE['updated'][lang]}: <time datetime="{TODAY}">{TODAY}</time> · {esc(L(SITE['name'], lang))}</p></div></section>
+<section class="sec pt0"><div class="wrap prose">
+  <nav class="card g-toc" aria-label="{t('nav_guide', lang)}"><ol>{toc}</ol></nav>
+  {secs}
+</div></section>
+{cta_band(cur, lang, hx('cta_title', lang), t('cta_lead', lang))}
+"""
+    article = {
+        "@context": "https://schema.org", "@type": "Article", "headline": GUIDE["title"][lang], "description": GUIDE["desc"][lang],
+        "inLanguage": lang, "url": abs_url(cur), "mainEntityOfPage": abs_url(cur), "image": f"{SITE['url']}/assets/img/og.jpg",
+        "datePublished": "2026-12-24", "dateModified": TODAY,
+        "author": {"@id": f"{SITE['url']}/#business"}, "publisher": {"@id": f"{SITE['url']}/#business"},
+        "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".g-answer"]},
+    }
+    howto = next(((q, items) for i, q, a, m, items in qa if i == "order"), None)
+    howto_ld = {"@context": "https://schema.org", "@type": "HowTo", "name": howto[0],
+                "step": [{"@type": "HowToStep", "position": n, "text": x} for n, x in enumerate(howto[1], 1)]}
+    write(cur, page(cur, lang, GUIDE["title"][lang], GUIDE["desc"][lang], body,
+                    schema=[article, faq_ld([(q, a) for _, q, a, *_ in qa]), howto_ld, crumb_ld]))
 
 
 def build_root():
@@ -1205,9 +1356,53 @@ def build_sitemap():
                 f'<xhtml:link rel="alternate" hreflang="ar" href="{abs_url(ar)}"/>'
                 f'<xhtml:link rel="alternate" hreflang="x-default" href="{abs_url(en)}"/></url>\n'
             )
+    # 3D viewer pages are built outside this script and are English only.
+    for d in sorted(os.listdir(os.path.join(OUT, "3d"))) if os.path.isdir(os.path.join(OUT, "3d")) else []:
+        if os.path.isfile(os.path.join(OUT, "3d", d, "index.html")):
+            urls += f"<url><loc>{SITE['url']}/3d/{d}/</loc><lastmod>{TODAY}</lastmod></url>\n"
+    if os.path.isfile(os.path.join(OUT, "3d", "index.html")):
+        urls += f"<url><loc>{SITE['url']}/3d/</loc><lastmod>{TODAY}</lastmod></url>\n"
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
           'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + urls + "</urlset>\n")
-    write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE['url']}/sitemap.xml\n")
+    # Search engines and AI answer engines (ChatGPT, Perplexity, Claude, Gemini) are all welcome to crawl.
+    bots = ["Googlebot", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot", "Claude-SearchBot",
+            "Google-Extended", "Applebot", "Applebot-Extended"]
+    write("robots.txt", "".join(f"User-agent: {b}\nAllow: /\n\n" for b in bots)
+          + f"User-agent: *\nAllow: /\n\nSitemap: {SITE['url']}/sitemap.xml\n")
+
+
+def build_llms():
+    """llms.txt: a plain-text map of the site for AI assistants (https://llmstxt.org)."""
+    u = SITE["url"]
+    lines = [
+        f"# {SITE['name']['en']}",
+        "",
+        "> Wholesale supplier of evaporative air coolers (desert coolers) based in Okara, Pakistan. Brands: Coolmax, Aolan and "
+        "PureBreeze. Industrial, portable, home and solar coolers from 1,000 to 80,000 m³/h, plus the Aolan Mini Chiller. "
+        "Ships full or mixed 40HQ containers to Pakistan, Saudi Arabia, the UAE, Qatar, Kuwait, Oman, Bahrain and worldwide. "
+        "Site in English and Arabic.",
+        "",
+        f"- Phone / WhatsApp: {SITE['phone_display']}",
+        f"- Email: {SITE['email']}",
+        f"- Address: {SITE['address']['en']}",
+        "- Price replies within one business day, in English, Arabic or Urdu.",
+        "",
+        "## Key pages",
+        f"- [Home]({u}/en/): brands, best sellers, FAQ",
+        f"- [Buyer's guide]({u}/en/evaporative-air-cooler-guide.html): what an evaporative cooler is, power use, climate, sizing, 40HQ loading, voltage, ordering",
+        f"- [Sizing calculator]({u}/en/cooler-sizing-calculator.html): how many coolers a space needs",
+        f"- [About us]({u}/en/about.html): who we are, brands, where we deliver",
+        f"- [Wholesale inquiry]({u}/en/wholesale-inquiry.html): request a price",
+        f"- Arabic versions: replace /en/ with /ar/ ({u}/ar/)",
+        "",
+    ]
+    for b in BRANDS:
+        lines.append(f"## {b['name']} ({abs_url(brand_path('en', b))})")
+        for p in b["products"]:
+            af = airflow_range(p)
+            lines.append(f"- [{b['name']} {p['name']}]({abs_url(product_path('en', p))}): {L(p['headline'], 'en')}" + (f", {af} m³/h" if af and af not in L(p['headline'], 'en') else ""))
+        lines.append("")
+    write("llms.txt", "\n".join(lines))
 
 
 def build_images():
@@ -1261,9 +1456,12 @@ def main():
             build_placeholder_brand(lang, b)
         build_calc_page(lang)
         build_contact(lang)
+        build_about(lang)
+        build_guide(lang)
     build_root()
     build_404()
     build_sitemap()
+    build_llms()
     n = sum(len(fs) for _, _, fs in os.walk(OUT) if True)
     print(f"Built {len(SITEMAP) * 2} indexable pages, {n} files in {OUT}")
 
